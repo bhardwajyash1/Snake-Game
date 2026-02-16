@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake Game - Vercel</title>
+    <style>
+        body {
+            background-color: #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        canvas {
+            border: 2px solid #646464;
+            background-color: #000;
+        }
+        h1 { margin-bottom: 10px; }
+        .score { font-size: 24px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <h1>SNAKE</h1>
+    <div class="score" id="scoreBoard">Score: 0</div>
+    <canvas id="gameCanvas" width="600" height="600"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreBoard = document.getElementById("scoreBoard");
+
+        const GRID_SIZE = 20;
+        const GRID_WIDTH = canvas.width / GRID_SIZE;
+        const GRID_HEIGHT = canvas.height / GRID_SIZE;
+
+        const Direction = {
+            UP: { x: 0, y: -1 },
+            DOWN: { x: 0, y: 1 },
+            LEFT: { x: -1, y: 0 },
+            RIGHT: { x: 1, y: 0 }
+        };
+
+        class Snake {
+            constructor() {
+                const startX = Math.floor(GRID_WIDTH / 2);
+                const startY = Math.floor(GRID_HEIGHT / 2);
+                this.body = [
+                    { x: startX, y: startY },
+                    { x: startX - 1, y: startY },
+                    { x: startX - 2, y: startY }
+                ];
+                this.direction = Direction.RIGHT;
+                this.nextDirection = Direction.RIGHT;
+                this.growPending = false;
+            }
+
+            move() {
+                this.direction = this.nextDirection;
+                const head = this.body[0];
+                const newHead = {
+                    x: head.x + this.direction.x,
+                    y: head.y + this.direction.y
+                };
+
+                this.body.unshift(newHead);
+                if (!this.growPending) {
+                    this.body.pop();
+                } else {
+                    this.growPending = false;
+                }
+            }
+
+            changeDirection(newDir) {
+                const isOpposite = (newDir.x === -this.direction.x && newDir.y === -this.direction.y);
+                if (!isOpposite) {
+                    this.nextDirection = newDir;
+                }
+            }
+
+            checkCollision() {
+                const head = this.body[0];
+                // Wall collision
+                if (head.x < 0 || head.x >= GRID_WIDTH || head.y < 0 || head.y >= GRID_HEIGHT) return true;
+                // Self collision
+                for (let i = 1; i < this.body.length; i++) {
+                    if (head.x === this.body[i].x && head.y === this.body[i].y) return true;
+                }
+                return false;
+            }
+        }
+
+        class Food {
+            constructor(snakeBody) {
+                this.position = this.generatePosition(snakeBody);
+            }
+
+            generatePosition(snakeBody) {
+                let pos;
+                while (true) {
+                    pos = {
+                        x: Math.floor(Math.random() * GRID_WIDTH),
+                        y: Math.floor(Math.random() * GRID_HEIGHT)
+                    };
+                    const onSnake = snakeBody.some(segment => segment.x === pos.x && segment.y === pos.y);
+                    if (!onSnake) return pos;
+                }
+            }
+        }
+
+        let snake = new Snake();
+        let food = new Food(snake.body);
+        let score = 0;
+        let gameOver = false;
+
+        function handleInput(e) {
+            if (gameOver && e.code === "Space") {
+                resetGame();
+                return;
+            }
+            switch(e.key) {
+                case "ArrowUp": case "w": snake.changeDirection(Direction.UP); break;
+                case "ArrowDown": case "s": snake.changeDirection(Direction.DOWN); break;
+                case "ArrowLeft": case "a": snake.changeDirection(Direction.LEFT); break;
+                case "ArrowRight": case "d": snake.changeDirection(Direction.RIGHT); break;
+            }
+        }
+
+        function resetGame() {
+            snake = new Snake();
+            food = new Food(snake.body);
+            score = 0;
+            gameOver = false;
+            scoreBoard.innerText = "Score: 0";
+        }
+
+        function update() {
+            if (gameOver) return;
+
+            snake.move();
+
+            if (snake.body[0].x === food.position.x && snake.body[0].y === food.position.y) {
+                snake.growPending = true;
+                score += 10;
+                scoreBoard.innerText = `Score: ${score}`;
+                food = new Food(snake.body);
+            }
+
+            if (snake.checkCollision()) {
+                gameOver = true;
+            }
+        }
+
+        function draw() {
+            // Clear Screen
+            ctx.fillStyle = "black";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Grid
+            ctx.strokeStyle = "#646464";
+            for (let i = 0; i < canvas.width; i += GRID_SIZE) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke();
+            }
+
+            // Draw Food
+            ctx.fillStyle = "red";
+            ctx.fillRect(food.position.x * GRID_SIZE, food.position.y * GRID_SIZE, GRID_SIZE, GRID_SIZE);
+
+            // Draw Snake
+            snake.body.forEach((segment, i) => {
+                ctx.fillStyle = i === 0 ? "#00FF00" : "#00C800";
+                ctx.fillRect(segment.x * GRID_SIZE, segment.y * GRID_SIZE, GRID_SIZE, GRID_SIZE);
+                ctx.strokeStyle = "black";
+                ctx.strokeRect(segment.x * GRID_SIZE, segment.y * GRID_SIZE, GRID_SIZE, GRID_SIZE);
+            });
+
+            if (gameOver) {
+                ctx.fillStyle = "rgba(0,0,0,0.8)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "red";
+                ctx.font = "48px Arial";
+                ctx.textAlign = "center";
+                ctx.fillText("GAME OVER", canvas.width/2, canvas.height/2 - 50);
+                ctx.fillStyle = "white";
+                ctx.font = "24px Arial";
+                ctx.fillText(`Final Score: ${score}`, canvas.width/2, canvas.height/2);
+                ctx.fillText("Press SPACE to Restart", canvas.width/2, canvas.height/2 + 50);
+            }
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            setTimeout(() => requestAnimationFrame(gameLoop), 100); // 10 FPS
+        }
+
+        window.addEventListener("keydown", handleInput);
+        gameLoop();
+    </script>
+</body>
+</html>
